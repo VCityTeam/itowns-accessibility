@@ -4,6 +4,8 @@ import * as itownsDebug from 'itowns-debug';
 import * as THREE from 'three';
 import { setupShading, createLitMaterial } from './shading.js';
 import { buildTreeInstances } from './trees.js';
+import { createParkHaloLayer } from './parkHalo.js';
+import { addTrain } from './train.js';
 import { addRoofTint, loadRoofTint, setRoofTintStrength, getRoofTintStrength } from './roofTint.js';
 
 var scaler, tile, meshes = [];
@@ -256,18 +258,39 @@ const parksLayer = new itowns.ColorLayer('parks', {
     name: 'parks',
     transparent: true,
     source: parksSource,
+    // Light veil on the ground with a bright edge: the park is highlighted
+    // by the light curtain below rather than by an opaque fill.
     style: {
         fill: {
-            color: 'green',
-            opacity: 0.5,
+            color: '#3ddc84',
+            opacity: 0.18,
         },
         stroke: {
-            color: 'white',
+            color: '#7dffb0',
+            opacity: 0.9,
+            width: 2,
         },
     },
 });
 
 view.addLayer(parksLayer).then(menuGlobe.addLayerGUI.bind(menuGlobe));
+
+// Vertical light curtain along the park boundaries (see parkHalo.js). Its
+// base is sunk a few metres into the terrain so that no gap shows where the
+// elevation read on the terrain is slightly off.
+function altitudeBelowGround(properties, ctx) {
+    return altitudeLine(properties, ctx) - 8;
+}
+
+const parkHaloLayer = createParkHaloLayer(new itowns.FileSource({
+    url: './layers/GeoJSON/parks.geojson',
+    crs: 'EPSG:4326',
+    format: 'application/json',
+}), altitudeBelowGround, view);
+view.addLayer(parkHaloLayer).then(() => parkHaloLayer.addGUI(menuGlobe.gui));
+
+// Animated train arriving at Lyon Part-Dieu (see train.js).
+addTrain(view, menuGlobe.gui);
 
 
 // Parks with precomputed impact zones. `file` is the suffix of the
