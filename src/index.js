@@ -4,7 +4,6 @@ import * as itownsDebug from 'itowns-debug';
 import * as THREE from 'three';
 import { setupShading, createLitMaterial } from './shading.js';
 import { buildTreeInstances } from './trees.js';
-import { createParkHaloLayer } from './parkHalo.js';
 import { addTrain } from './train.js';
 import {
     addRoofTint, loadRoofTint, clearRoofTint, setRoofTintStrength, getRoofTintStrength, setNeutralRoofs,
@@ -12,6 +11,8 @@ import {
 import { colorBuildingByTrees, loadBuildingTrees, setWallMode } from './buildingTrees.js';
 import { addAllTrees } from './allTrees.js';
 import { addNeighbourhoodLabels } from './neighbourhoodLabels.js';
+import { addNeighbourhoodHalo } from './neighbourhoodHalo.js';
+import { addParks300 } from './parks300.js';
 
 var scaler, tile, meshes = [];
 // Get our `<div id="viewerId">` element. When creating a `View`, a canvas will
@@ -270,47 +271,30 @@ var wfsTreesLayer = new itowns.FeatureGeometryLayer('WFS Trees', {
 
 view.addLayer(wfsTreesLayer).then( (layer) => itownsDebug.GeometryDebug.createGeometryDebugUI(menuGlobe.gui, view, layer));
 
-// parks layer: Lyon's public parks from Métropole de Lyon's WFS.
-const parksSource = new itowns.FileSource({
-    url: './layers/GeoJSON/parks.geojson',
-    crs: 'EPSG:4326',
-    format: 'application/json',
-});
-
-const parksLayer = new itowns.ColorLayer('parks', {
-    name: 'parks',
+// Parks (the "300", Vegestrate parcs_300). The parks that count for the
+// rule are raised lawns (see parks300.js); the other green spaces only get a
+// light orange tint on the ground, as in the QGIS "Parcs" style.
+const otherGreenSpacesLayer = new itowns.ColorLayer('other green spaces', {
     transparent: true,
-    source: parksSource,
-    // Light veil on the ground with a bright edge: the park is highlighted
-    // by the light curtain below rather than by an opaque fill.
+    source: new itowns.FileSource({
+        url: './layers/GeoJSON/parcs_300.geojson',
+        crs: 'EPSG:4326',
+        format: 'application/json',
+    }),
     style: {
         fill: {
-            color: '#3ddc84',
-            opacity: 0.18,
+            color: '#ff9f40',
+            opacity: properties => (properties.qualifies ? 0 : 0.22),
         },
         stroke: {
-            color: '#7dffb0',
-            opacity: 0.9,
-            width: 2,
+            color: '#ff9f40',
+            opacity: properties => (properties.qualifies ? 0 : 0.75),
+            width: 1.5,
         },
     },
 });
-
-view.addLayer(parksLayer).then(menuGlobe.addLayerGUI.bind(menuGlobe));
-
-// Vertical light curtain along the park boundaries (see parkHalo.js). Its
-// base is sunk a few metres into the terrain so that no gap shows where the
-// elevation read on the terrain is slightly off.
-function altitudeBelowGround(properties, ctx) {
-    return altitudeLine(properties, ctx) - 8;
-}
-
-const parkHaloLayer = createParkHaloLayer(new itowns.FileSource({
-    url: './layers/GeoJSON/parks.geojson',
-    crs: 'EPSG:4326',
-    format: 'application/json',
-}), altitudeBelowGround, view);
-view.addLayer(parkHaloLayer).then(() => parkHaloLayer.addGUI(menuGlobe.gui));
+view.addLayer(otherGreenSpacesLayer).then(menuGlobe.addLayerGUI.bind(menuGlobe));
+addParks300(view, menuGlobe.gui);
 
 // Animated train arriving at Lyon Part-Dieu (see train.js).
 addTrain(view, menuGlobe.gui);
@@ -320,13 +304,16 @@ addAllTrees(view, menuGlobe.gui);
 
 // The "30": tree canopy share of each neighbourhood (Vegestrate). Each
 // neighbourhood is outlined and lightly tinted by its canopy class.
+// `color` for the ground tint, `halo` a brighter version of the same hue for
+// the light curtain along the limits.
 const CANOPY_CLASSES = [
-    { min: 30, color: '#63ab97' },
-    { min: 20, color: '#a9c98a' },
-    { min: 10, color: '#eace7b' },
-    { min: 0, color: '#c97a7a' },
+    { min: 30, color: '#63ab97', halo: '#30e8a0' },
+    { min: 20, color: '#a9c98a', halo: '#b8f060' },
+    { min: 10, color: '#eace7b', halo: '#ffd040' },
+    { min: 0, color: '#c97a7a', halo: '#ff5050' },
 ];
-const canopyColor = properties => CANOPY_CLASSES.find(c => properties.pct >= c.min).color;
+const canopyClass = properties => CANOPY_CLASSES.find(c => properties.pct >= c.min);
+const canopyColor = properties => canopyClass(properties).color;
 
 const neighbourhoodsLayer = new itowns.ColorLayer('quartiers 30', {
     transparent: true,
@@ -342,12 +329,16 @@ const neighbourhoodsLayer = new itowns.ColorLayer('quartiers 30', {
         },
         stroke: {
             color: '#ffffff',
-            opacity: 0.9,
-            width: 2.5,
+            opacity: 0.7,
+            width: 1.5,
         },
     },
 });
 view.addLayer(neighbourhoodsLayer).then(menuGlobe.addLayerGUI.bind(menuGlobe));
+
+// Light curtain along their limits, in the colour of their canopy class
+// (see neighbourhoodHalo.js).
+addNeighbourhoodHalo(view, menuGlobe.gui, properties => canopyClass(properties).halo);
 
 // Their names and canopy shares (see neighbourhoodLabels.js).
 addNeighbourhoodLabels(view, menuGlobe.gui);

@@ -8,6 +8,7 @@
 //   - quartiers_30.geojson                     neighbourhoods with their canopy %  (the "30")
 //   - batiments_nb_arbres_visibles_mdl.gpkg    buildings with visible tree counts  (the "3")
 //   - arbres_complets_mdl.geojson              every known tree (PCRS, AA, OSM, MODEL)
+//   - parcs_300.geojson                        green spaces with their vegetation/canopy (the "300")
 //
 // Outputs (in public/layers):
 //   - GeoJSON/quartiers_30.geojson         WGS84 polygons: nom, commune, pct
@@ -16,6 +17,9 @@
 //                           building, at the centre of its bounding box
 //   - bin/trees_all.bin     Float32 pairs [lon, lat], every tree except the
 //                           alignment trees ("AA", already drawn from the WFS)
+//   - GeoJSON/parcs_300.geojson  WGS84 green spaces: nom, surface, pct_veg,
+//                           pct_canopee, and `qualifies` when the park counts for
+//                           the 300 rule (same criteria as the QGIS "Parcs" style)
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -211,6 +215,45 @@ function prepareTrees() {
     console.log(`trees: ${kept.length} (of ${src.features.length}, alignment trees left to the WFS layer)`);
 }
 
+// --- Parks (the "300") ---------------------------------------------------------
+
+// A green space counts for the 300 rule when it is green and shaded enough
+// and large enough (criteria of the QGIS "Parcs" style).
+const PARK_MIN_VEGETATION = 30; // %
+const PARK_MIN_CANOPY = 40;     // %
+const PARK_MIN_SURFACE = 5000;  // m²
+
+function prepareParks() {
+    const src = JSON.parse(fs.readFileSync(path.join(dataDir, 'parcs_300.geojson'), 'utf8'));
+    let qualifying = 0;
+    const features = src.features.filter(f => f.geometry).map((f) => {
+        const p = f.properties;
+        const qualifies = p.pct_vegetation >= PARK_MIN_VEGETATION && p.pct_canopee >= PARK_MIN_CANOPY
+            && p.surface_parc >= PARK_MIN_SURFACE;
+        qualifying += qualifies ? 1 : 0;
+        const parts = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
+        const coordinates = parts.map(rings => rings.map(ring => ring.map((xy) => {
+            const [lon, lat] = toWgs84(xy.slice(0, 2));
+            return [round(lon, 6), round(lat, 6)];
+        })));
+        return {
+            type: 'Feature',
+            properties: {
+                nom: p.nom || null,
+                surface: Math.round(p.surface_parc),
+                pct_veg: round(p.pct_vegetation ?? 0, 1),
+                pct_canopee: round(p.pct_canopee ?? 0, 1),
+                qualifies,
+            },
+            geometry: { type: 'MultiPolygon', coordinates },
+        };
+    });
+    fs.writeFileSync(path.join(outDir, 'GeoJSON', 'parcs_300.geojson'),
+        JSON.stringify({ type: 'FeatureCollection', features }));
+    console.log(`parks: ${features.length}, ${qualifying} meeting the 300 criteria`);
+}
+
+prepareParks();
 prepareNeighbourhoods();
 prepareBuildings();
 prepareTrees();
