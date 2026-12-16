@@ -45,7 +45,7 @@ function clusterCrown() {
 // `heightRatio` caps the crown height relative to its radius, `radiusRatio`
 // caps the radius relative to the crown height: that is what makes a cone
 // pointed, a parasol flat or a fastigiate tree narrow, whatever the data says.
-const SHAPES = {
+export const SHAPES = {
     round: { // plane tree, maple, hackberry, elm...
         geometry: latheCrown([[0, 0], [0.62, 0.04], [0.93, 0.2], [1, 0.45], [0.92, 0.7], [0.62, 0.92], [0, 1]]),
         hsl: [0.27, 0.42, 0.3],
@@ -115,11 +115,11 @@ function shapeOf(properties) {
 
 // --- Shared resources -------------------------------------------------------
 
-const trunkGeometry = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true);
+export const trunkGeometry = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true);
 trunkGeometry.rotateX(Math.PI / 2);
 trunkGeometry.translate(0, 0, 0.5); // base at z = 0
-const trunkMaterial = createLitMaterial({ color: 0x6b4a2f });
-const crownMaterial = createLitMaterial({ color: 0xffffff }); // tinted per instance
+export const trunkMaterial = createLitMaterial({ color: 0x6b4a2f });
+export const crownMaterial = createLitMaterial({ color: 0xffffff }); // tinted per instance
 
 function radialShadowTexture() {
     const size = 64;
@@ -135,8 +135,8 @@ function radialShadowTexture() {
     ctx.fillRect(0, 0, size, size);
     return new THREE.CanvasTexture(canvas);
 }
-const shadowGeometry = new THREE.CircleGeometry(1, 16);
-const shadowMaterial = new THREE.MeshBasicMaterial({
+export const shadowGeometry = new THREE.CircleGeometry(1, 16);
+export const shadowMaterial = new THREE.MeshBasicMaterial({
     color: 0x000000,
     alphaMap: radialShadowTexture(),
     transparent: true,
@@ -149,7 +149,7 @@ const shadowMaterial = new THREE.MeshBasicMaterial({
 
 // Deterministic pseudo-random numbers from the tree's id, so a tree keeps its
 // rotation and tint when its tile is reloaded.
-function hash(seed, salt) {
+export function hash(seed, salt) {
     let h = (seed * 374761393 + salt * 668265263) | 0;
     h = Math.imul(h ^ (h >>> 13), 1274126177);
     return ((h ^ (h >>> 16)) >>> 0) / 4294967296;

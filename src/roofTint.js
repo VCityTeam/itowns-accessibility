@@ -17,6 +17,10 @@ const uniforms = {
     isoMap: { value: null },
     isoBounds: { value: new THREE.Vector4(0, 0, 1, 1) }, // lonMin, latMin, lonMax, latMax (radians)
     isoStrength: { value: 0 }, // 0 until a zone is loaded
+    // Roofs can be repainted in a neutral colour (roofNeutral = 1) so that
+    // they show the isochrones only, the walls carrying another indicator.
+    roofBase: { value: new THREE.Color(0xe8e5df) },
+    roofNeutral: { value: 0 },
 };
 
 // Inject the tint into a material made by createLitMaterial (MeshLambert).
@@ -41,9 +45,14 @@ vIsoUpView = normalize((viewMatrix * vec4(normalize(isoWorld.xyz), 0.0)).xyz);`)
 uniform sampler2D isoMap;
 uniform vec4 isoBounds;
 uniform float isoStrength;
+uniform vec3 roofBase;
+uniform float roofNeutral;
 varying vec3 vIsoWorld;
 varying vec3 vIsoUpView;`)
             .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+// 1 on roofs (facing up), 0 on walls.
+float isoRoof = smoothstep(0.6, 0.85, abs(dot(normal, normalize(vIsoUpView))));
+diffuseColor.rgb = mix(diffuseColor.rgb, roofBase, roofNeutral * isoRoof);
 if (isoStrength > 0.0) {
     // Geocentric -> geodetic (WGS84, ground-level approximation).
     float isoP = length(vIsoWorld.xy);
@@ -51,8 +60,6 @@ if (isoStrength > 0.0) {
     vec2 isoUv = (isoLonLat - isoBounds.xy) / (isoBounds.zw - isoBounds.xy);
     if (all(greaterThanEqual(isoUv, vec2(0.0))) && all(lessThanEqual(isoUv, vec2(1.0)))) {
         vec4 iso = texture2D(isoMap, isoUv);
-        // 1 on roofs (facing up), 0 on walls.
-        float isoRoof = smoothstep(0.6, 0.85, abs(dot(normal, normalize(vIsoUpView))));
         diffuseColor.rgb = mix(diffuseColor.rgb, iso.rgb, iso.a * isoStrength * isoRoof);
     }
 }`);
@@ -174,6 +181,12 @@ export function clearRoofTint(view) {
 export function setRoofTintStrength(value, view) {
     strength = value;
     uniforms.isoStrength.value = loaded ? strength : 0;
+    view.notifyChange();
+}
+
+// Neutral roofs (true) or roofs keeping the building colour (false).
+export function setNeutralRoofs(neutral, view) {
+    uniforms.roofNeutral.value = neutral ? 1 : 0;
     view.notifyChange();
 }
 

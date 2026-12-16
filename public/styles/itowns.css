@@ -38,8 +38,12 @@ html, body {
 }
 
 #legend h4 {
-    margin: 0 0 6px 0;
+    margin: 8px 0 4px 0;
     font-size: 13px;
+}
+
+#legend h4:first-child {
+    margin-top: 0;
 }
 
 .legend-item {
@@ -54,4 +58,32 @@ html, body {
     height: 14px;
     margin-right: 6px;
     border: 1px solid #999;
+}
+
+.neighbourhood-labels {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 1;
+}
+
+.neighbourhood-label {
+    position: absolute;
+    left: 0;
+    top: 0;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.85);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    font: 12px sans-serif;
+    color: #1d2b24;
+    text-align: center;
+    white-space: nowrap;
+    will-change: transform;
+}
+
+.neighbourhood-label strong {
+    display: block;
+    font-size: 13px;
 }

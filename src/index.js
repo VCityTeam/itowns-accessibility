@@ -6,19 +6,27 @@ import { setupShading, createLitMaterial } from './shading.js';
 import { buildTreeInstances } from './trees.js';
 import { createParkHaloLayer } from './parkHalo.js';
 import { addTrain } from './train.js';
-import { addRoofTint, loadRoofTint, clearRoofTint, setRoofTintStrength, getRoofTintStrength } from './roofTint.js';
+import {
+    addRoofTint, loadRoofTint, clearRoofTint, setRoofTintStrength, getRoofTintStrength, setNeutralRoofs,
+} from './roofTint.js';
+import { colorBuildingByTrees, loadBuildingTrees, setWallMode } from './buildingTrees.js';
+import { addAllTrees } from './allTrees.js';
+import { addNeighbourhoodLabels } from './neighbourhoodLabels.js';
 
 var scaler, tile, meshes = [];
 // Get our `<div id="viewerId">` element. When creating a `View`, a canvas will
 // be appended to this element.
 const viewerDiv = document.getElementById('viewerDiv');
 
-// Define an initial camera position
+// Initial camera: Lyon Part-Dieu (the Crayon tower and the station), seen
+// from the west. The target is given at ground altitude so the camera does not
+// jump when the terrain loads.
 var placement = {
-    coord: new itowns.Coordinates('EPSG:4326', 4.855978, 45.761056), 
-    range: 3000,
-    tilt: 45,
-}
+    coord: new itowns.Coordinates('EPSG:4326', 4.8575, 45.7608, 170),
+    range: 1300,
+    tilt: 35,
+    heading: 70,
+};
 // Create an empty Globe View
 const view = new itowns.GlobeView(viewerDiv, placement);
 
@@ -202,6 +210,8 @@ var wfsBuildingLayer = new itowns.FeatureGeometryLayer('WFS Building',{
                 obj.material = buildingMaterial;
             }
         });
+        // Walls coloured by the number of visible trees (the "3").
+        colorBuildingByTrees(mesh);
         mesh.children.forEach(c => {
             c.scale.z = 0.01;
             meshes.push(c);
@@ -219,6 +229,19 @@ var wfsBuildingLayer = new itowns.FeatureGeometryLayer('WFS Building',{
 limitFeatureDistance(wfsBuildingLayer, 2500);
 addDistanceGUI(wfsBuildingLayer, 8000);
 view.addLayer(wfsBuildingLayer).then( (layer) => itownsDebug.GeometryDebug.createGeometryDebugUI(menuGlobe.gui, view, layer));
+
+// 3-30-300 on the buildings: walls = trees visible from the building (the
+// "3", see buildingTrees.js), roofs = park isochrones (the "300", see
+// roofTint.js), in a neutral colour outside them.
+loadBuildingTrees(view);
+setNeutralRoofs(true, view);
+const buildingDisplay = { walls: 'trees' };
+menuGlobe.gui.add(buildingDisplay, 'walls', { 'Visible trees (3)': 'trees', 'Usage': 'usage' })
+    .name('Building walls')
+    .onChange((mode) => {
+        setWallMode(mode);
+        setNeutralRoofs(mode === 'trees', view);
+    });
 
 // Vegetation layer: alignment trees from Métropole de Lyon's WFS.
 var wfsTreesSource = new itowns.WFSSource({
@@ -291,6 +314,43 @@ view.addLayer(parkHaloLayer).then(() => parkHaloLayer.addGUI(menuGlobe.gui));
 
 // Animated train arriving at Lyon Part-Dieu (see train.js).
 addTrain(view, menuGlobe.gui);
+
+// Every tree of the Métropole (Vegestrate), drawn around the camera target.
+addAllTrees(view, menuGlobe.gui);
+
+// The "30": tree canopy share of each neighbourhood (Vegestrate). Each
+// neighbourhood is outlined and lightly tinted by its canopy class.
+const CANOPY_CLASSES = [
+    { min: 30, color: '#63ab97' },
+    { min: 20, color: '#a9c98a' },
+    { min: 10, color: '#eace7b' },
+    { min: 0, color: '#c97a7a' },
+];
+const canopyColor = properties => CANOPY_CLASSES.find(c => properties.pct >= c.min).color;
+
+const neighbourhoodsLayer = new itowns.ColorLayer('quartiers 30', {
+    transparent: true,
+    source: new itowns.FileSource({
+        url: './layers/GeoJSON/quartiers_30.geojson',
+        crs: 'EPSG:4326',
+        format: 'application/json',
+    }),
+    style: {
+        fill: {
+            color: canopyColor,
+            opacity: 0.16,
+        },
+        stroke: {
+            color: '#ffffff',
+            opacity: 0.9,
+            width: 2.5,
+        },
+    },
+});
+view.addLayer(neighbourhoodsLayer).then(menuGlobe.addLayerGUI.bind(menuGlobe));
+
+// Their names and canopy shares (see neighbourhoodLabels.js).
+addNeighbourhoodLabels(view, menuGlobe.gui);
 
 
 // Parks with precomputed impact zones. `file` is the suffix of the
@@ -391,3 +451,4 @@ menuGlobe.gui.add(impactDisplay, 'groundIsochrones').name('Ground isochrones').o
 showImpactZone(parkSelection.park);
 
 itownsDebug.createTileDebugUI(menuGlobe.gui, view);
+
