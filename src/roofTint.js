@@ -161,6 +161,16 @@ export async function loadRoofTint(url, view) {
     view.notifyChange();
 }
 
+// Remove the roof tint (no park selected).
+export function clearRoofTint(view) {
+    request++; // ignore a load still in progress
+    uniforms.isoMap.value?.dispose();
+    uniforms.isoMap.value = null;
+    loaded = false;
+    uniforms.isoStrength.value = 0;
+    view.notifyChange();
+}
+
 export function setRoofTintStrength(value, view) {
     strength = value;
     uniforms.isoStrength.value = loaded ? strength : 0;

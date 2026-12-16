@@ -6,7 +6,7 @@ import { setupShading, createLitMaterial } from './shading.js';
 import { buildTreeInstances } from './trees.js';
 import { createParkHaloLayer } from './parkHalo.js';
 import { addTrain } from './train.js';
-import { addRoofTint, loadRoofTint, setRoofTintStrength, getRoofTintStrength } from './roofTint.js';
+import { addRoofTint, loadRoofTint, clearRoofTint, setRoofTintStrength, getRoofTintStrength } from './roofTint.js';
 
 var scaler, tile, meshes = [];
 // Get our `<div id="viewerId">` element. When creating a `View`, a canvas will
@@ -296,6 +296,7 @@ addTrain(view, menuGlobe.gui);
 // Parks with precomputed impact zones. `file` is the suffix of the
 // isochrones_<file>.geojson / isolines_<file>.geojson pair.
 const impactZones = [
+    { label: 'None', file: '' },
     { label: 'All parks', file: 'parks_3857' },
     { label: "Parc de la Tête d'Or", file: 'tete_dor' },
     { label: "Parc de l'Europe", file: 'europe' },
@@ -361,6 +362,10 @@ function showImpactZone(file) {
             menuGlobe.removeLayersGUI(id);
         }
     });
+    if (!file) {
+        clearRoofTint(view);
+        return;
+    }
     const isochronesLayer = createIsochronesLayer(file);
     isochronesLayer.visible = impactDisplay.groundIsochrones;
     view.addLayer(isochronesLayer).then(menuGlobe.addLayerGUI.bind(menuGlobe));
@@ -371,7 +376,7 @@ function showImpactZone(file) {
 // Park selector in the dat.gui panel.
 const parkOptions = {};
 impactZones.forEach((zone) => { parkOptions[zone.label] = zone.file; });
-const parkSelection = { park: 'tete_dor' };
+const parkSelection = { park: '' }; // no zone shown on startup
 menuGlobe.gui.add(parkSelection, 'park', parkOptions).name('Park impact zone').onChange(showImpactZone);
 menuGlobe.gui.add(impactDisplay, 'roofTint', 0, 1, 0.05).name('Roof tint')
     .onChange(value => setRoofTintStrength(value, view));
