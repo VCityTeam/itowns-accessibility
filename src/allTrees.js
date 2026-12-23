@@ -27,6 +27,53 @@ const CELL = 0.002; // grid cell, degrees (about 155 m x 220 m)
 const M_PER_DEG_LAT = 111320;
 const M_PER_DEG_LON = 111320 * Math.cos(THREE.MathUtils.degToRad(45.76));
 const crownShapes = ['round', 'ovoid', 'cluster', 'round', 'ovoid'];
+const crownNames = crownShapes.filter((s, i, all) => all.indexOf(s) === i);
+
+// Loaded trees, shared with the building selection (see buildingSelection.js).
+let points = null;  // Float32Array of [lon, lat]
+let cells = null;   // grid cell key -> [start, end) in `order`
+let order = null;   // tree indices sorted by cell
+const cellKey = (ix, iy) => ix * 1e5 + iy;
+
+// Size and crown shape of tree i, deterministic from its index.
+export function treeSize(i) {
+    const total = 7 + 8 * hash(i, 1);
+    const crownBase = total * (0.28 + 0.1 * hash(i, 2));
+    const crownHeight = total - crownBase;
+    const radius = Math.min(1.6 + 2.6 * hash(i, 3), crownHeight * 0.75);
+    const shape = crownNames[Math.floor(hash(i, 4) * crownNames.length)];
+    return { total, crownBase, crownHeight, radius, shape };
+}
+
+// Trees within `radius` metres of (lon, lat): [{ index, lon, lat }], or []
+// while the trees are not loaded.
+export function treesNear(lon, lat, radius) {
+    const found = [];
+    if (!points) {
+        return found;
+    }
+    const ix0 = Math.floor((lon - radius / M_PER_DEG_LON) / CELL);
+    const ix1 = Math.floor((lon + radius / M_PER_DEG_LON) / CELL);
+    const iy0 = Math.floor((lat - radius / M_PER_DEG_LAT) / CELL);
+    const iy1 = Math.floor((lat + radius / M_PER_DEG_LAT) / CELL);
+    for (let ix = ix0; ix <= ix1; ix++) {
+        for (let iy = iy0; iy <= iy1; iy++) {
+            const range = cells.get(cellKey(ix, iy));
+            if (!range) {
+                continue;
+            }
+            for (let k = range[0]; k < range[1]; k++) {
+                const i = order[k];
+                const tLon = points[i * 2];
+                const tLat = points[i * 2 + 1];
+                if (Math.hypot((tLon - lon) * M_PER_DEG_LON, (tLat - lat) * M_PER_DEG_LAT) <= radius) {
+                    found.push({ index: i, lon: tLon, lat: tLat });
+                }
+            }
+        }
+    }
+    return found;
+}
 
 // Point of the ground (WGS84 ellipsoid raised to GROUND_ALTITUDE) at the centre
 // of the screen, or false when the camera does not look at the ground.
@@ -62,29 +109,32 @@ function groundTarget(camera, target) {
 }
 
 export async function addAllTrees(view, gui, url = './layers/bin/trees_all.bin') {
-    const points = new Float32Array(await (await fetch(url)).arrayBuffer());
-    const count = points.length / 2;
+    const data = new Float32Array(await (await fetch(url)).arrayBuffer());
+    const count = data.length / 2;
 
     // Grid index: trees sorted by cell (counting sort).
-    const cellOf = i => [Math.floor(points[i * 2] / CELL), Math.floor(points[i * 2 + 1] / CELL)];
-    const key = (ix, iy) => ix * 1e5 + iy;
-    const cells = new Map(); // key -> [start, end) in `order`
+    const cellOf = i => [Math.floor(data[i * 2] / CELL), Math.floor(data[i * 2 + 1] / CELL)];
+    const key = cellKey;
+    const grid = new Map(); // key -> [start, end) in `sorted`
     const keys = new Float64Array(count);
     for (let i = 0; i < count; i++) {
         const [ix, iy] = cellOf(i);
         keys[i] = key(ix, iy);
-        cells.set(keys[i], (cells.get(keys[i]) || 0) + 1);
+        grid.set(keys[i], (grid.get(keys[i]) || 0) + 1);
     }
     let offset = 0;
-    cells.forEach((n, k) => {
-        cells.set(k, [offset, offset]);
+    grid.forEach((n, k) => {
+        grid.set(k, [offset, offset]);
         offset += n;
     });
-    const order = new Uint32Array(count);
+    const sorted = new Uint32Array(count);
     for (let i = 0; i < count; i++) {
-        const range = cells.get(keys[i]);
-        order[range[1]++] = i;
+        const range = grid.get(keys[i]);
+        sorted[range[1]++] = i;
     }
+    points = data;
+    cells = grid;
+    order = sorted;
 
     // One instanced mesh per crown shape, plus trunks and contact shadows.
     // Positions are relative to `group`, placed at the look-at point with
@@ -92,7 +142,7 @@ export async function addAllTrees(view, gui, url = './layers/bin/trees_all.bin')
     // coordinates precisely).
     const group = new THREE.Group();
     group.name = 'all trees';
-    const crowns = crownShapes.filter((s, i, all) => all.indexOf(s) === i).map((name) => {
+    const crowns = crownNames.map((name) => {
         const mesh = new THREE.InstancedMesh(SHAPES[name].geometry, crownMaterial, MAX_TREES);
         mesh.userData.shape = name;
         return mesh;
@@ -177,11 +227,8 @@ export async function addAllTrees(view, gui, url = './layers/bin/trees_all.bin')
                     world.set(ecef.x, ecef.y, ecef.z).sub(origin);
                     local.set(world.dot(east), world.dot(north), world.dot(up) - 0.5);
 
-                    const total = 7 + 8 * hash(i, 1);
-                    const crownBase = total * (0.28 + 0.1 * hash(i, 2));
-                    const crownHeight = total - crownBase;
-                    const radius = Math.min(1.6 + 2.6 * hash(i, 3), crownHeight * 0.75);
-                    const crown = crowns[Math.floor(hash(i, 4) * crowns.length)];
+                    const { crownBase, crownHeight, radius, shape } = treeSize(i);
+                    const crown = crowns[crownNames.indexOf(shape)];
                     const slot = counts.get(crown);
                     counts.set(crown, slot + 1);
 

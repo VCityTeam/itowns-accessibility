@@ -36,7 +36,7 @@ export async function addNeighbourhoodLabels(view, gui, url = './layers/GeoJSON/
         const name = document.createElement('strong');
         name.textContent = f.properties.nom;
         const pct = document.createElement('span');
-        pct.textContent = `${f.properties.pct} % canopée`;
+        pct.textContent = `${f.properties.pct} % canopy`;
         element.append(name, pct);
         element.style.display = 'none';
         container.appendChild(element);

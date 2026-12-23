@@ -13,9 +13,9 @@ import * as THREE from 'three';
 // nearest to its own, within MATCH_DISTANCE.
 
 export const TREE_CLASSES = [
-    { min: 3, color: '#63ab97', label: '3 arbres visibles ou plus' },
-    { min: 1, color: '#eace7b', label: '1 ou 2 arbres' },
-    { min: 0, color: '#c97a7a', label: 'Aucun arbre' },
+    { min: 3, color: '#63ab97', label: '3 visible trees or more' },
+    { min: 1, color: '#eace7b', label: '1 or 2 trees' },
+    { min: 0, color: '#c97a7a', label: 'No tree' },
 ];
 export const NO_DATA_COLOR = '#b9b9b9';
 
@@ -48,8 +48,12 @@ function buildGrid() {
     }
 }
 
-// Visible tree count of the analysed building nearest to (lon, lat), or -1.
-function treesAt(lon, lat) {
+// Visible tree count of the analysed building nearest to (lon, lat), or -1
+// (also -1 while the analysis is not loaded).
+export function treesAt(lon, lat) {
+    if (!data) {
+        return -1;
+    }
     const ix = Math.floor(lon / CELL);
     const iy = Math.floor(lat / CELL);
     let best = -1;

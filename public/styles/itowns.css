@@ -87,3 +87,43 @@ html, body {
     display: block;
     font-size: 13px;
 }
+
+#building-panel {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 2;
+    max-width: 280px;
+    background: white;
+    padding: 8px 12px;
+    border-radius: 4px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+}
+
+#building-panel h4 {
+    margin: 8px 0 4px 0;
+    padding-right: 16px;
+    font-size: 13px;
+}
+
+#building-panel h4:nth-child(2) {
+    margin-top: 0;
+}
+
+.bp-close {
+    position: absolute;
+    top: 4px;
+    right: 6px;
+    border: none;
+    background: none;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+    color: #666;
+}
+
+.bp-ok { color: #2e9b57; }
+.bp-ko { color: #c94a4a; }
+
+.bp-tree-visible { background: #ff2bd6; border-radius: 50%; }
+.bp-tree-hidden { background: #ffffff; border-radius: 50%; }

@@ -12,6 +12,7 @@ import { addAllTrees } from './allTrees.js';
 import { addNeighbourhoodLabels } from './neighbourhoodLabels.js';
 import { addNeighbourhoodHalo } from './neighbourhoodHalo.js';
 import { addNeighbourhoodSheet } from './neighbourhoodSheet.js';
+import { addBuildingSelection } from './buildingSelection.js';
 import { addParks300 } from './parks300.js';
 
 var scaler, meshes = [];
@@ -198,6 +199,10 @@ var wfsBuildingLayer = new itowns.FeatureGeometryLayer('WFS Building',{
 limitFeatureDistance(wfsBuildingLayer, 2500);
 addDistanceGUI(wfsBuildingLayer, 8000);
 view.addLayer(wfsBuildingLayer).then( (layer) => itownsDebug.GeometryDebug.createGeometryDebugUI(menuGlobe.gui, view, layer));
+
+// Click a building to see its 3-30-300 metrics and the trees that count for
+// its "3" (see buildingSelection.js).
+addBuildingSelection(view, menuGlobe.gui, wfsBuildingLayer);
 
 // 3-30-300 on the buildings: walls = trees visible from the building (the
 // "3", see buildingTrees.js), roofs = park isochrones (the "300", see
