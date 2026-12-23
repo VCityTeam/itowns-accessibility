@@ -5,9 +5,8 @@ import {
 } from './trees.js';
 
 // Every known tree of the Métropole (Vegestrate "arbres_complets": PCRS
-// survey, OpenStreetMap and trees detected by a model on aerial images),
-// except the alignment trees, already drawn with their real species and size
-// by the WFS layer (see trees.js).
+// survey, OpenStreetMap and trees detected by a model on aerial images).
+// Alignment trees ("AA") are not in it yet: see scripts/prepare-3-30-300.mjs.
 //
 // Around 870,000 points: they are loaded once (trees_all.bin, lon/lat pairs,
 // see scripts/prepare-3-30-300.mjs), indexed on a grid, and only the trees

@@ -3,7 +3,6 @@ import GuiTools from 'itowns-gui-tools';
 import * as itownsDebug from 'itowns-debug';
 import * as THREE from 'three';
 import { setupShading, createLitMaterial } from './shading.js';
-import { buildTreeInstances } from './trees.js';
 import { addTrain } from './train.js';
 import {
     addRoofTint, loadRoofTint, clearRoofTint, setRoofTintStrength, getRoofTintStrength, setNeutralRoofs,
@@ -14,7 +13,7 @@ import { addNeighbourhoodLabels } from './neighbourhoodLabels.js';
 import { addNeighbourhoodHalo } from './neighbourhoodHalo.js';
 import { addParks300 } from './parks300.js';
 
-var scaler, tile, meshes = [];
+var scaler, meshes = [];
 // Get our `<div id="viewerId">` element. When creating a `View`, a canvas will
 // be appended to this element.
 const viewerDiv = document.getElementById('viewerDiv');
@@ -95,38 +94,6 @@ function extrudeBuildings(properties) {
 
 function acceptFeature(properties) {
     return !!properties.hauteur;
-}
-
-function acceptTree(properties) {
-    return !!properties.hauteurtotale_m;
-}
-
-function colorTree(properties) {
-    // Darker/deeper green for taller trees, capped at 25m.
-    var height = Math.min(properties.hauteurtotale_m || 5, 25);
-    var lightness = 55 - (height / 25) * 30;
-    return `hsl(110, 55%, ${lightness}%)`;
-}
-
-function radiusTree(properties) {
-    var crownDiameter = properties.diametrecouronne_m || 3;
-    return Math.min(Math.max(crownDiameter, 2), 12);
-}
-
-function altitudeLine(properties, ctx) {
-    var result;
-    var z = 0;
-    if (ctx.coordinates) {
-        result = itowns.DEMUtils.getTerrainObjectAt(view.tileLayer, ctx.coordinates, 0, tile);
-        if (!result) {
-            result = itowns.DEMUtils.getTerrainObjectAt(view.tileLayer, ctx.coordinates, 0);
-        }
-        if (result) {
-            tile = [result.tile];
-            z = result.coord.z;
-        }
-        return z + 5;
-    }
 }
 
 scaler = function update(/* dt */) {
@@ -243,33 +210,6 @@ menuGlobe.gui.add(buildingDisplay, 'walls', { 'Visible trees (3)': 'trees', 'Usa
         setWallMode(mode);
         setNeutralRoofs(mode === 'trees', view);
     });
-
-// Vegetation layer: alignment trees from Métropole de Lyon's WFS.
-var wfsTreesSource = new itowns.WFSSource({
-    url: 'https://download.data.grandlyon.com/wfs/grandlyon?',
-    version: '2.0.0',
-    typeName: 'metropole-de-lyon:abr_arbres_alignement.abrarbre',
-    crs: 'EPSG:4326',
-    ipr: 'Métropole de Lyon',
-    format: 'application/json',
-    extent: lyonExtent,
-});
-
-var wfsTreesLayer = new itowns.FeatureGeometryLayer('WFS Trees', {
-    filter: acceptTree,
-    source: wfsTreesSource,
-    zoom: { min: 16 },
-    onMeshCreated: buildTreeInstances,
-    style: {
-        point: {
-            base_altitude: altitudeLine,
-            color: colorTree,
-            radius: radiusTree,
-        }
-    },
-});
-
-view.addLayer(wfsTreesLayer).then( (layer) => itownsDebug.GeometryDebug.createGeometryDebugUI(menuGlobe.gui, view, layer));
 
 // Parks (the "300", Vegestrate parcs_300). The parks that count for the
 // rule are raised lawns (see parks300.js); the other green spaces only get a

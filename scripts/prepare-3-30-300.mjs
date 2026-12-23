@@ -16,7 +16,8 @@
 //   - bin/buildings_3.bin   Float32 triplets [lon, lat, nb_arbres_total], one per
 //                           building, at the centre of its bounding box
 //   - bin/trees_all.bin     Float32 pairs [lon, lat], every tree except the
-//                           alignment trees ("AA", already drawn from the WFS)
+//                           alignment trees ("AA", Grand Lyon data judged too
+//                           unreliable; drop the filter in prepareTrees() to keep them)
 //   - GeoJSON/parcs_300.geojson  WGS84 green spaces: nom, surface, pct_veg,
 //                           pct_canopee, and `qualifies` when the park counts for
 //                           the 300 rule (same criteria as the QGIS "Parcs" style)
@@ -212,7 +213,7 @@ function prepareTrees() {
         out[i * 2 + 1] = lat;
     });
     fs.writeFileSync(path.join(outDir, 'bin', 'trees_all.bin'), Buffer.from(out.buffer));
-    console.log(`trees: ${kept.length} (of ${src.features.length}, alignment trees left to the WFS layer)`);
+    console.log(`trees: ${kept.length} (of ${src.features.length}, alignment trees left out)`);
 }
 
 // --- Parks (the "300") ---------------------------------------------------------
