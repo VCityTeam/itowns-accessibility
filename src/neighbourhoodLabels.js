@@ -1,5 +1,6 @@
 import * as itowns from 'itowns';
 import * as THREE from 'three';
+import { sheetState } from './neighbourhoodSheet.js';
 
 // Name and canopy share of each neighbourhood (the "30"), as HTML labels
 // placed over the view.
@@ -9,10 +10,14 @@ import * as THREE from 'three';
 // for a label source that does not cover the whole globe, and that stops the
 // render loop. With about 300 labels, projecting them ourselves every frame
 // is cheap and lets us show only the nearby ones.
+//
+// While the neighbourhood sheet is shown (see neighbourhoodSheet.js), labels
+// sit on it and are shown from much farther, so the whole map can be read.
 
 const settings = {
     visible: true,
     maxDistance: 3500, // metres from the camera
+    sheetMaxDistance: 25000, // metres from the camera, while the sheet is shown
 };
 
 export async function addNeighbourhoodLabels(view, gui, url = './layers/GeoJSON/quartiers_30_labels.geojson') {
@@ -35,17 +40,29 @@ export async function addNeighbourhoodLabels(view, gui, url = './layers/GeoJSON/
         element.append(name, pct);
         element.style.display = 'none';
         container.appendChild(element);
-        return { lon, lat, element, position: new THREE.Vector3(), placed: false, width: 0, height: 0 };
+        return {
+            lon, lat, element, elevation: 170, placed: false, width: 0, height: 0,
+            ground: new THREE.Vector3(), up: new THREE.Vector3(), position: new THREE.Vector3(),
+        };
     });
 
-    // Position on the terrain (the elevation becomes known as tiles load).
+    // Geocentric point at altitude 0 and local vertical of each label.
+    labels.forEach((label) => {
+        geo.setFromValues(label.lon, label.lat, 0).as(view.referenceCrs, ecef);
+        label.ground.set(ecef.x, ecef.y, ecef.z);
+        const lonR = THREE.MathUtils.degToRad(label.lon);
+        const latR = THREE.MathUtils.degToRad(label.lat);
+        label.up.set(Math.cos(latR) * Math.cos(lonR), Math.cos(latR) * Math.sin(lonR), Math.sin(latR));
+    });
+
+    // Elevation of the terrain (known as tiles load).
     function place(label) {
         geo.setFromValues(label.lon, label.lat, 0);
         const elevation = itowns.DEMUtils.getElevationValueAt(view.tileLayer, geo);
-        geo.altitude = (elevation ?? 170) + 25;
-        geo.as(view.referenceCrs, ecef);
-        label.position.set(ecef.x, ecef.y, ecef.z);
-        label.placed = elevation !== undefined;
+        if (elevation !== undefined) {
+            label.elevation = elevation;
+            label.placed = true;
+        }
     }
 
     const projected = new THREE.Vector3();
@@ -59,14 +76,20 @@ export async function addNeighbourhoodLabels(view, gui, url = './layers/GeoJSON/
         const width = view.domElement.clientWidth;
         const height = view.domElement.clientHeight;
 
+        // On the sheet while it is shown, 25 m above the ground otherwise.
+        const onSheet = sheetState.visibility > 0.5;
+        const maxDistance = onSheet ? Math.max(settings.maxDistance, settings.sheetMaxDistance) : settings.maxDistance;
+
         // Nearest first, so that they win when labels overlap.
         const candidates = [];
         labels.forEach((label) => {
             if (!label.placed) {
                 place(label);
             }
+            const altitude = onSheet ? sheetState.altitude + 5 : label.elevation + 25;
+            label.position.copy(label.up).multiplyScalar(altitude).add(label.ground);
             const distance = camera.position.distanceTo(label.position);
-            if (distance > settings.maxDistance) {
+            if (distance > maxDistance) {
                 label.element.style.display = 'none';
                 return;
             }
@@ -101,12 +124,13 @@ export async function addNeighbourhoodLabels(view, gui, url = './layers/GeoJSON/
             label.element.style.display = '';
             label.element.style.transform = `translate(${box[0].toFixed(1)}px, ${box[1].toFixed(1)}px)`;
             // Fade out towards the distance limit.
-            label.element.style.opacity = Math.min(1, (settings.maxDistance - distance) / (settings.maxDistance * 0.25)).toFixed(2);
+            label.element.style.opacity = Math.min(1, (maxDistance - distance) / (maxDistance * 0.25)).toFixed(2);
         });
     });
 
     const folder = gui.addFolder('Neighbourhood labels (30)');
     folder.add(settings, 'visible').name('Show').onChange(() => view.notifyChange());
     folder.add(settings, 'maxDistance', 500, 15000, 250).name('Max distance (m)').onChange(() => view.notifyChange());
+    folder.add(settings, 'sheetMaxDistance', 500, 30000, 500).name('Max distance, sheet (m)').onChange(() => view.notifyChange());
     view.notifyChange();
 }

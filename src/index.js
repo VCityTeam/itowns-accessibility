@@ -11,6 +11,7 @@ import { colorBuildingByTrees, loadBuildingTrees, setWallMode } from './building
 import { addAllTrees } from './allTrees.js';
 import { addNeighbourhoodLabels } from './neighbourhoodLabels.js';
 import { addNeighbourhoodHalo } from './neighbourhoodHalo.js';
+import { addNeighbourhoodSheet } from './neighbourhoodSheet.js';
 import { addParks300 } from './parks300.js';
 
 var scaler, meshes = [];
@@ -242,15 +243,18 @@ addTrain(view, menuGlobe.gui);
 // Every tree of the Métropole (Vegestrate), drawn around the camera target.
 addAllTrees(view, menuGlobe.gui);
 
-// The "30": tree canopy share of each neighbourhood (Vegestrate). Each
-// neighbourhood is outlined and lightly tinted by its canopy class.
-// `color` for the ground tint, `halo` a brighter version of the same hue for
-// the light curtain along the limits.
+// The "30": tree canopy share of each neighbourhood (Vegestrate). Seen from
+// high up, each neighbourhood is filled with its canopy class on a sheet
+// floating above the city (see neighbourhoodSheet.js); closer, the sheet
+// fades out and only the limits stay on the ground.
+// Brown to green, kept apart from the red/yellow/teal of the "3" on the
+// walls. `color` for the sheet, `halo` a brighter version of the same hue
+// for the light curtain along the limits.
 const CANOPY_CLASSES = [
-    { min: 30, color: '#63ab97', halo: '#30e8a0' },
-    { min: 20, color: '#a9c98a', halo: '#b8f060' },
-    { min: 10, color: '#eace7b', halo: '#ffd040' },
-    { min: 0, color: '#c97a7a', halo: '#ff5050' },
+    { min: 30, color: '#1a7a3c', halo: '#30f070' },
+    { min: 20, color: '#9ccf6e', halo: '#c0ff70' },
+    { min: 10, color: '#e6c98a', halo: '#ffd890' },
+    { min: 0, color: '#9c5b2e', halo: '#ff8a40' },
 ];
 const canopyClass = properties => CANOPY_CLASSES.find(c => properties.pct >= c.min);
 const canopyColor = properties => canopyClass(properties).color;
@@ -262,11 +266,8 @@ const neighbourhoodsLayer = new itowns.ColorLayer('quartiers 30', {
         crs: 'EPSG:4326',
         format: 'application/json',
     }),
+    // Limits only: the colour is on the sheet.
     style: {
-        fill: {
-            color: canopyColor,
-            opacity: 0.16,
-        },
         stroke: {
             color: '#ffffff',
             opacity: 0.7,
@@ -275,6 +276,9 @@ const neighbourhoodsLayer = new itowns.ColorLayer('quartiers 30', {
     },
 });
 view.addLayer(neighbourhoodsLayer).then(menuGlobe.addLayerGUI.bind(menuGlobe));
+
+// Filled sheet above the city, seen from high up (see neighbourhoodSheet.js).
+addNeighbourhoodSheet(view, menuGlobe.gui, canopyColor);
 
 // Light curtain along their limits, in the colour of their canopy class
 // (see neighbourhoodHalo.js).
